@@ -332,7 +332,7 @@ func TestPresignLinkReturnsSignedURLForExistingObject(t *testing.T) {
 	client := &fakeClient{headOutput: &s3.HeadObjectOutput{}}
 	store := newWithClients(Options{Bucket: "backups", Prefix: "company"}, &fakeUploader{}, client, testPresigner(t))
 
-	link, err := store.PresignLink(context.Background(), "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", 24*time.Hour)
+	link, err := store.PresignLink(context.Background(), "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", "", 24*time.Hour)
 	require.NoError(t, err)
 	assert.Equal(t, "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", link.Key)
 	require.NotNil(t, client.headInput)
@@ -343,15 +343,25 @@ func TestPresignLinkReturnsSignedURLForExistingObject(t *testing.T) {
 	require.NoError(t, err)
 	query := parsed.Query()
 	assert.Equal(t, "86400", query.Get("X-Amz-Expires"))
-	assert.Equal(t, "attachment; filename=files.tar.gz", query.Get("response-content-disposition"))
+	assert.Equal(t, `attachment; filename="files.tar.gz"`, query.Get("response-content-disposition"))
 	assert.NotEmpty(t, query.Get("X-Amz-Signature"))
+}
+
+func TestPresignLinkUsesTheGivenDownloadName(t *testing.T) {
+	store := newWithClients(Options{Bucket: "backups"}, &fakeUploader{}, &fakeClient{headOutput: &s3.HeadObjectOutput{}}, testPresigner(t))
+
+	link, err := store.PresignLink(context.Background(), "bqckup/site-a/16-December-2026/08.21.15-01540a48-files.tar.gz", "site-a_2026-12-16_0821_files.tar.gz", time.Hour)
+	require.NoError(t, err)
+	parsed, err := url.Parse(link.URL)
+	require.NoError(t, err)
+	assert.Equal(t, `attachment; filename="site-a_2026-12-16_0821_files.tar.gz"`, parsed.Query().Get("response-content-disposition"))
 }
 
 func TestPresignLinkReportsMissingObjectByName(t *testing.T) {
 	client := &fakeClient{headErr: &smithy.GenericAPIError{Code: "NotFound", Message: "provider secret response"}}
 	store := newWithClients(Options{Bucket: "backups"}, &fakeUploader{}, client, testPresigner(t))
 
-	_, err := store.PresignLink(context.Background(), "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", time.Hour)
+	_, err := store.PresignLink(context.Background(), "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", "", time.Hour)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "files.tar.gz")
 	assert.NotContains(t, err.Error(), "provider secret response")
@@ -361,7 +371,7 @@ func TestPresignLinkRedactsOtherHeadErrors(t *testing.T) {
 	client := &fakeClient{headErr: &smithy.GenericAPIError{Code: "AccessDenied", Message: "provider secret response"}}
 	store := newWithClients(Options{Bucket: "backups"}, &fakeUploader{}, client, testPresigner(t))
 
-	_, err := store.PresignLink(context.Background(), "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", time.Hour)
+	_, err := store.PresignLink(context.Background(), "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", "", time.Hour)
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "provider secret response")
 	assert.NotContains(t, err.Error(), "files.tar.gz")
@@ -373,7 +383,7 @@ func TestPresignLinkPreservesCancellation(t *testing.T) {
 	client := &fakeClient{}
 	store := newWithClients(Options{Bucket: "backups"}, &fakeUploader{}, client, testPresigner(t))
 
-	_, err := store.PresignLink(ctx, "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", time.Hour)
+	_, err := store.PresignLink(ctx, "bqckup/site-a/2026-08-05T00-00-00Z/files.tar.gz", "", time.Hour)
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Nil(t, client.headInput)
 }
@@ -382,7 +392,7 @@ func TestPresignLinkRejectsUnsafeKeys(t *testing.T) {
 	client := &fakeClient{}
 	store := newWithClients(Options{Bucket: "backups"}, &fakeUploader{}, client, testPresigner(t))
 
-	_, err := store.PresignLink(context.Background(), "../bqckup/site-a/files.tar.gz", time.Hour)
+	_, err := store.PresignLink(context.Background(), "../bqckup/site-a/files.tar.gz", "", time.Hour)
 	require.Error(t, err)
 	assert.Nil(t, client.headInput)
 }

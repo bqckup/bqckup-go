@@ -185,6 +185,12 @@ bqckup update [--version <version>]
 bqckup version
 ```
 
+`storage link` prints a temporary download URL (24h by default, up to 168h).
+A browser saves the package as `<site>_<YYYY-MM-DD>_<HHMM>_files.tar.gz` or
+`<site>_<YYYY-MM-DD>_<HHMM>_database.sql.gz` (`database-<name>.sql.gz` when the
+site has several databases). Stored object names do not change. With `wget`,
+add `--content-disposition` to use the same name.
+
 Use `--output json` for machine-readable output. Run `bqckup --help` or any
 subcommand with `--help` to see all available options. In text mode,
 `backup run` reports each site as soon as it starts and prints its result as
