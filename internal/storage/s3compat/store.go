@@ -300,8 +300,9 @@ func isNotFound(err error) bool {
 
 // PresignLink checks that the object exists, then returns a temporary signed
 // download URL for it. Key is relative to the storage document prefix. The
-// only network call is the existence HEAD; presigning is client-side.
-func (s *Store) PresignLink(ctx context.Context, key string, expires time.Duration) (storage.DownloadLink, error) {
+// browser saves the file as filename, or as the object name when filename is
+// empty. The only network call is the existence HEAD; presigning is client-side.
+func (s *Store) PresignLink(ctx context.Context, key, filename string, expires time.Duration) (storage.DownloadLink, error) {
 	if err := ctx.Err(); err != nil {
 		return storage.DownloadLink{}, err
 	}
@@ -318,10 +319,13 @@ func (s *Store) PresignLink(ctx context.Context, key string, expires time.Durati
 	if s.presigner == nil {
 		return storage.DownloadLink{}, errors.New("presigning is unavailable")
 	}
+	if filename == "" {
+		filename = path.Base(key)
+	}
 	request, err := s.presigner.PresignGetObject(ctx, &s3.GetObjectInput{
 		Bucket:                     aws.String(s.bucket),
 		Key:                        aws.String(finalKey),
-		ResponseContentDisposition: aws.String("attachment; filename=" + path.Base(key)),
+		ResponseContentDisposition: aws.String(`attachment; filename="` + filename + `"`),
 	}, func(options *s3.PresignOptions) {
 		options.Expires = expires
 	})

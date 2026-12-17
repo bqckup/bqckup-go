@@ -20,7 +20,7 @@ type appLinkStore struct {
 	gotExp time.Duration
 }
 
-func (a *appLinkStore) PresignLink(_ context.Context, key string, expires time.Duration) (storage.DownloadLink, error) {
+func (a *appLinkStore) PresignLink(_ context.Context, key, _ string, expires time.Duration) (storage.DownloadLink, error) {
 	a.gotKey = key
 	a.gotExp = expires
 	return a.link, a.err

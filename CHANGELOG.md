@@ -13,6 +13,10 @@ All notable changes to Bqckup are documented in this file.
 
 ## Unreleased
 
+- Name `storage link` downloads after the site, backup date, and part, such as
+  `site-a_2026-12-16_0821_files.tar.gz` or `site-a_2026-12-16_0821_database.sql.gz`,
+  instead of the internal object name. Stored keys, retention, and listing are
+  unchanged; keys in other layouts keep their object name.
 - Deliver each routed backup result to webhook channels, including routine
   successes and skips; keep incident deduplication and recovery alerts for
   Discord and email channels.
